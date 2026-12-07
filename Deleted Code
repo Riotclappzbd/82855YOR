@@ -1,0 +1,101 @@
+int slewRateLimit(int current, int target, int maxChange) {
+    if (target > current + maxChange) {
+        return current + maxChange;
+    }
+
+    if (target < current - maxChange) {
+        return current - maxChange;
+    }
+
+    return target;
+}
+const int slew_rate = 8;
+
+
+void opcontrol() {
+    // Connect to the main controller
+	pros::Controller master(pros::E_CONTROLLER_MASTER);
+
+    int left_current = 0;
+    int right_current = 0;
+	
+    while (true) {
+		clawControl(master);//controls the claw motor button on controller
+		liftControl(master);//controls the lift motors button on controller
+        int dir = applyDeadband(master.get_analog(ANALOG_LEFT_Y));
+		int turn = applyDeadband(master.get_analog(ANALOG_RIGHT_X));
+
+        // Calculate the power for each side
+        int left_power = dir - turn;
+        int right_power = dir + turn;
+
+        // Keep motor commands within -127 to 127
+        if (left_power > 127) left_power = 127;
+        if (left_power < -127) left_power = -127;
+
+        if (right_power > 127) right_power = 127;
+        if (right_power < -127) right_power = -127;
+
+		// Gradually move current power toward target power
+        left_current = slewRateLimit(left_current, left_power, slew_rate);
+        right_current = slewRateLimit(right_current, right_power, slew_rate);
+
+        // Send commands to the drivetrain
+        left_motor_group.move(left_current);
+        right_motor_group.move(right_current);
+        // Run the loop every 20 milliseconds
+        pros::delay(20);
+    }
+}
+1. The equation
+\[
+\boxed{\theta_m=\theta_c\times\frac{N_m}{N_c}}
+\]
+
+Where:
+- \(\theta_m\) = motor rotation in degrees
+- \(\theta_c\) = claw rotation in degrees
+- \(N_m\) = number of teeth on the motor's gear
+- \(N_c\) = number of teeth on the claw's gear
+claw_motor.set_brake_mode(pros::E_MOTOR_BRAKE_HOLD);
+
+displayClawPosition();//might put it into opcontrol() to display the claw position on the screen
+
+void displayClawPosition() {
+    double claw_position = claw_motor.get_position();
+
+    pros::lcd::print(3, "Claw: %.1f degrees", claw_position);
+}// might put it above opcontrol() to declare the claw position on the screen
+void opcontrol() {
+    // Connect to the main controller
+	pros::Controller master(pros::E_CONTROLLER_MASTER);
+
+    while (true) {
+		clawControl(master);//controls the claw motor button on controller
+		liftControl(master);//controls the lift motors button on controller
+        
+        int dir = applyDeadband(master.get_analog(ANALOG_LEFT_Y));
+		int turn = applyDeadband(master.get_analog(ANALOG_RIGHT_X));
+
+        // Calculate the power for each side
+        int left_power = dir - turn;
+        int right_power = dir + turn;
+
+        // Keep motor commands within -127 to 127
+        if (left_power > 127) left_power = 127;
+        if (left_power < -127) left_power = -127;
+
+        if (right_power > 127) right_power = 127;
+        if (right_power < -127) right_power = -127;
+
+        // Send commands to the drivetrain
+        left_motor_group.move(left_power);
+        right_motor_group.move(right_power);
+
+		displayClawPosition();
+		displayBarPositions();	
+
+        // Run the loop every 20 milliseconds
+        pros::delay(20);
+    }
+}
