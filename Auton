@@ -1,29 +1,4 @@
-// REPLACE ONLY your old autonomous() function with everything below.
-// (Two tiny helper functions + autonomous(). Nothing else in main.cpp changes.)
-//
-// No field coordinates. The robot just drives forward / backward and turns,
-// starting from wherever it is placed. Because the field is the same from every
-// quadrant, the same steps work from any starting spot.
-//
-// Picture: robot starts touching the wall in the middle of its quadrant,
-// facing the field. The nearest goal is a little to one side and in front.
-// (turn right = positive degrees, turn left = negative degrees)
-
-// Drive straight by this many inches. Negative = drive backward.
-void autonDrive(double inches) {
-	lemlib::Pose p = chassis.getPose();           // where the robot is now (degrees)
-	double rad = p.theta * 3.14159265 / 180.0;
-	chassis.moveToPoint(p.x + inches * sin(rad), p.y + inches * cos(rad), 2500, {.forwards = (inches > 0)});
-}
-
-// Turn by this many degrees. Positive = right, negative = left.
-void autonTurn(double degrees) {
-	lemlib::Pose p = chassis.getPose();
-	chassis.turnToHeading(p.theta + degrees, 1200);
-}
-
-void autonomous() {
-	// ----- ALL TEMPORARY - TEST ON A REAL FIELD AND CHANGE THESE -----
+// ----- ALL TEMPORARY - TEST ON A REAL FIELD AND CHANGE THESE -----
 	bool isRed = true;           // TEMPORARY colour: true = red, false = blue
 
 	double turnToGoal = 58;      // TEMPORARY degrees to turn toward the nearest goal
