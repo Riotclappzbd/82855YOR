@@ -1,0 +1,186 @@
+#include "main.h"
+#include "devices.h"
+
+// The controller (the thing you hold)
+pros::Controller master(pros::E_CONTROLLER_MASTER);
+
+// Claw positions (temporary values, change them to match your robot)
+const int CLAW_OPEN = 20;     // claw wide open
+const int CLAW_CLOSED = 185;  // claw closed on a pin
+const int CLAW_SPEED = 100;
+
+// ---------------------------------------------------------------
+// initialize(): runs once when the program starts
+// ---------------------------------------------------------------
+void initialize() {
+    pros::lcd::initialize();
+    pros::lcd::set_text(1, "VEX Override");
+
+    // Make the lift motors hold their position when we let go of the buttons
+    left_bar_motor.set_brake_mode(pros::E_MOTOR_BRAKE_HOLD);
+    right_bar_motor.set_brake_mode(pros::E_MOTOR_BRAKE_HOLD);
+
+    chassis.calibrate();  // calibrate the IMU, this takes a moment
+}
+
+// ---------------------------------------------------------------
+// Runs while the robot is disabled. We do not need anything here.
+// ---------------------------------------------------------------
+void disabled() {}
+
+// ---------------------------------------------------------------
+// Runs before autonomous. We do not need anything here.
+// ---------------------------------------------------------------
+void competition_initialize() {}
+
+// ---------------------------------------------------------------
+// Autonomous helpers
+// ---------------------------------------------------------------
+// Drive straight for "inches". Negative inches = drive backward.
+// LemLib moves are async by default, so we pass "false" at the end
+// to wait until the robot has finished the move.
+void driveStraight(double inches) {
+    lemlib::Pose here = chassis.getPose();         // where we are now
+    double angle = here.theta * 3.14159 / 180.0;   // heading in radians
+
+    double targetX = here.x + inches * sin(angle);
+    double targetY = here.y + inches * cos(angle);
+
+    lemlib::MoveToPointParams options;   // extra settings for this move
+    options.forwards = (inches > 0);     // backward when inches is negative
+
+    chassis.moveToPoint(targetX, targetY, 2500, options, false);
+}
+
+// Turn by "degrees". Positive = right, negative = left.
+void turnDegrees(double degrees) {
+    lemlib::Pose here = chassis.getPose();
+
+    lemlib::TurnToHeadingParams options;  // no special settings needed
+
+    chassis.turnToHeading(here.theta + degrees, 1200, options, false);
+}
+
+// ---------------------------------------------------------------
+// Autonomous settings
+// All the numbers below are TEMPORARY. Tune them on the real field.
+// ---------------------------------------------------------------
+// Auton is 15 seconds long. Do not start a new pin cycle after this.
+const int AUTON_TIME_LIMIT = 13000;
+
+// How many pins we try to score before auton ends
+const int PINS_TO_TRY = 3;
+
+// One pick-and-score cycle
+const double DRIVE_TO_PIN = 6;     // drive this far to reach the pin
+const double TURN_TO_GOAL = 58;    // turn this far toward the goal
+const double DRIVE_TO_GOAL = 20;   // drive this far to the goal
+const double BACK_AWAY = 10;       // back off after dropping the pin
+const double TOGGLE_NUDGE = 6;     // push the toggle this far
+
+// Run the lift up (direction = 1) or down (direction = -1) and wait for it
+void moveLift(int direction) {
+    left_bar_motor.move_relative(400 * direction, 100);
+    right_bar_motor.move_relative(400 * direction, 100);
+    pros::delay(700);
+}
+
+// One full cycle: grab a pin, score it, and come back to the pin line.
+// Starts and ends at the same spot, so it can run again in the loop below.
+void scoreOnePin() {
+    // Go up to the pin and close the claw on it
+    driveStraight(DRIVE_TO_PIN);
+    claw_motor.move_absolute(CLAW_CLOSED, CLAW_SPEED);
+    pros::delay(400);
+
+    // Face the goal, drive there, lift up, drop the pin
+    turnDegrees(TURN_TO_GOAL);
+    driveStraight(DRIVE_TO_GOAL);
+    moveLift(1);
+    claw_motor.move_absolute(CLAW_OPEN, CLAW_SPEED);
+    pros::delay(300);
+
+    // Back away, lower the lift, turn back to the pins
+    driveStraight(-BACK_AWAY);
+    moveLift(-1);
+    turnDegrees(-TURN_TO_GOAL);
+    driveStraight(-(DRIVE_TO_GOAL - BACK_AWAY));
+}
+
+// ---------------------------------------------------------------
+// autonomous(): the program that runs by itself
+// ---------------------------------------------------------------
+
+// ---------------------------------------------------------------
+// Driver control helpers
+// ---------------------------------------------------------------
+// Left stick up/down = drive forward/back.
+// Right stick right/left = turn right/left.
+void driveControl() {
+    int forward = master.get_analog(ANALOG_LEFT_Y);
+    int turn = master.get_analog(ANALOG_RIGHT_X);
+
+    // If the stick is pushed right, add power to the left side and take power
+    // away from the right side, so the robot turns to the right.
+    int left_power = forward + turn;
+    int right_power = forward - turn;
+
+    // Keep each side between -127 and 127
+    if (left_power > 127) left_power = 127;
+    if (left_power < -127) left_power = -127;
+    if (right_power > 127) right_power = 127;
+    if (right_power < -127) right_power = -127;
+
+    left_motor_group.move(left_power);
+    right_motor_group.move(right_power);
+}
+
+// R1 = raise the lift, R2 = lower the lift
+void liftControl() {
+    if (master.get_digital(pros::E_CONTROLLER_DIGITAL_R1)) {
+        left_bar_motor.move(110);
+        right_bar_motor.move(110);
+    } else if (master.get_digital(pros::E_CONTROLLER_DIGITAL_R2)) {
+        left_bar_motor.move(-40);
+        right_bar_motor.move(-40);
+    } else {
+        left_bar_motor.move(0);
+        right_bar_motor.move(0);
+    }
+}
+
+// Press X once = close the claw. Press X again = open it.
+void clawControl() {
+    static bool closed = false;
+
+    if (master.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_X)) {
+        closed = !closed;
+
+        if (closed) {
+            claw_motor.move_absolute(CLAW_CLOSED, CLAW_SPEED);
+        } else {
+            claw_motor.move_absolute(CLAW_OPEN, CLAW_SPEED);
+        }
+    }
+}
+
+// Show motor positions on the brain screen
+void showPositions() {
+    pros::lcd::print(4, "Lift L: %.1f", left_bar_motor.get_position());
+    pros::lcd::print(5, "Lift R: %.1f", right_bar_motor.get_position());
+    pros::lcd::print(6, "Claw:   %.1f", claw_motor.get_position());
+}
+
+// ---------------------------------------------------------------
+// opcontrol(): the program that runs when you drive the robot
+// ---------------------------------------------------------------
+void opcontrol() {
+    while (true) {
+        driveControl();
+        liftControl();
+        clawControl();
+        showPositions();
+
+        pros::delay(20);  // run this loop 50 times per second
+    }
+}
