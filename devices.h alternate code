@@ -1,0 +1,78 @@
+// devices.h
+// All robot devices and LemLib settings live here, in one place.
+// main.cpp only uses the names defined at the bottom of this file.
+
+#include "lemlib/api.hpp"
+
+// ---------------------------------------------------------------
+// Drive motors
+// A minus sign (-2, -4) means that motor is reversed.
+// Left side: ports 1 and 2.  Right side: ports 4 and 5.
+// ---------------------------------------------------------------
+pros::MotorGroup left_motor_group({1, -2}, pros::MotorGears::green);
+pros::MotorGroup right_motor_group({-4, 5}, pros::MotorGears::green);
+
+// ---------------------------------------------------------------
+// Drivetrain settings
+// 10 inch track width, new 3.25" omni wheels, 200 rpm, drift 8.
+// ---------------------------------------------------------------
+lemlib::Drivetrain drivetrain(
+    &left_motor_group,           // left motors
+    &right_motor_group,          // right motors
+    10,                          // track width (inches)
+    lemlib::Omniwheel::NEW_325,  // wheel type
+    200,                         // drivetrain rpm
+    8                            // horizontal drift
+);
+
+// Inertial sensor on port 10
+pros::Imu imu(10);
+
+// We have no tracking wheels, so all four tracking wheels are nullptr.
+// The robot keeps track of its position using the motor encoders + the IMU.
+lemlib::OdomSensors sensors(nullptr, nullptr, nullptr, nullptr, &imu);
+
+// ---------------------------------------------------------------
+// PID controllers for LemLib (leave these alone until the robot drives)
+// ---------------------------------------------------------------
+// Straight line controller
+lemlib::ControllerSettings lateral_controller(
+    10,   // kP
+    0,    // kI
+    3,    // kD
+    3,    // anti windup
+    1,    // small error range (inches)
+    100,  // small error timeout (ms)
+    3,    // large error range (inches)
+    500,  // large error timeout (ms)
+    20    // maximum acceleration (slew)
+);
+
+// Turning controller
+lemlib::ControllerSettings angular_controller(
+    2,    // kP
+    0,    // kI
+    10,   // kD
+    3,    // anti windup
+    1,    // small error range (degrees)
+    100,  // small error timeout (ms)
+    3,    // large error range (degrees)
+    500,  // large error timeout (ms)
+    0     // maximum acceleration (slew)
+);
+
+// The chassis puts everything above together.
+lemlib::Chassis chassis(
+    drivetrain,          // drivetrain settings
+    lateral_controller,  // straight line PID
+    angular_controller,  // turning PID
+    sensors              // odometry sensors
+);
+
+// ---------------------------------------------------------------
+// Other motors
+// ---------------------------------------------------------------
+pros::Motor claw_motor(6);  // claw
+
+pros::Motor left_bar_motor(7);   // double reverse bar, left
+pros::Motor right_bar_motor(9);  // double reverse bar, right
