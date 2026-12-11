@@ -1,43 +1,38 @@
-// ----- ALL TEMPORARY - TEST ON A REAL FIELD AND CHANGE THESE -----
-	bool isRed = true;           // TEMPORARY colour: true = red, false = blue
+void autonomous() {
+    bool isRed = true;              // true = red side, false = blue side
 
-	double turnToGoal = 58;      // TEMPORARY degrees to turn toward the nearest goal
-	                             //   (use -58 if the goal you want is on your LEFT)
-	double driveToGoal = 20;     // TEMPORARY inches to drive to reach the goal
-	double backAway = 10;        // TEMPORARY inches to back away after scoring
-	double toggleNudge = 6;      // TEMPORARY inches to push the toggle
-	// ------------------------------------------------------------------
+    // Show the colour on the brain screen
+    if (isRed) {
+        pros::lcd::set_text(3, "Auton: RED");
+    } else {
+        pros::lcd::set_text(3, "Auton: BLUE");
+    }
 
-	// Show the temporary colour on the brain screen
-	if (isRed) {
-		pros::lcd::set_text(3, "Auton: RED (temporary)");
-	} else {
-		pros::lcd::set_text(3, "Auton: BLUE (temporary)");
-	}
+    chassis.setPose(0, 0, 0);       // start at x=0, y=0, facing forward
 
-	chassis.setPose(0, 0, 0);    // start here, facing forward
+    unsigned int startTime = pros::millis();   // when auton started
+    int scored = 0;                            // pins scored so far
 
-	// ----- PART 1: score the preload pin -----
-	claw_motor.move_absolute(185, 100);          // close claw on the pin
-	pros::delay(400);
+    // Keep scoring pins until we are out of time or out of tries
+    for (int i = 0; i < PINS_TO_TRY; i++) {
+        // Do not start a cycle we cannot finish
+        if (pros::millis() - startTime > AUTON_TIME_LIMIT) {
+            break;
+        }
 
-	autonTurn(turnToGoal);                       // turn toward the goal
-	autonDrive(driveToGoal);                     // drive to the goal
+        scoreOnePin();
+        scored = scored + 1;
+        pros::lcd::print(4, "Pins: %d", scored);
+    }
 
-	left_bar_motor.move_relative(400, 100);      // raise lift (TODO: tune 400)
-	right_bar_motor.move_relative(400, 100);
-	pros::delay(700);
+    // Push the toggle with the back of the robot, then pull away
+    driveStraight(-TOGGLE_NUDGE);
+    driveStraight(TOGGLE_NUDGE + 4);
 
-	claw_motor.move_absolute(20, 100);           // open claw, pin drops in the goal
-	pros::delay(300);
+    // Stop anything that is still moving before driver control starts
+    chassis.cancelAllMotions();
+}
 
-	autonDrive(-backAway);                       // back away from the goal
-	left_bar_motor.move_relative(-400, 100);     // lower lift
-	right_bar_motor.move_relative(-400, 100);
-
-	// ----- PART 2: go back and flip the toggle -----
-	autonDrive(-(driveToGoal - backAway));       // back to where we turned
-	autonTurn(-turnToGoal);                      // face the field again
 
 	autonDrive(-toggleNudge);                    // push the toggle with the back
 	autonDrive(toggleNudge + 4);                 // pull away so we are not touching it
