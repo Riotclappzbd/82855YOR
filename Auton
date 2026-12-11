@@ -1,3 +1,52 @@
+// ---------------------------------------------------------------
+// Autonomous settings
+// All the numbers below are TEMPORARY. Tune them on the real field.
+// ---------------------------------------------------------------
+// Auton is 15 seconds long. Do not start a new pin cycle after this.
+const int AUTON_TIME_LIMIT = 13000;
+
+// How many pins we try to score before auton ends
+const int PINS_TO_TRY = 3;
+
+// One pick-and-score cycle
+const double DRIVE_TO_PIN = 6;     // drive this far to reach the pin
+const double TURN_TO_GOAL = 58;    // turn this far toward the goal
+const double DRIVE_TO_GOAL = 20;   // drive this far to the goal
+const double BACK_AWAY = 10;       // back off after dropping the pin
+const double TOGGLE_NUDGE = 6;     // push the toggle this far
+
+// Run the lift up (direction = 1) or down (direction = -1) and wait for it
+void moveLift(int direction) {
+    left_bar_motor.move_relative(400 * direction, 100);
+    right_bar_motor.move_relative(400 * direction, 100);
+    pros::delay(700);
+}
+
+// One full cycle: grab a pin, score it, and come back to the pin line.
+// Starts and ends at the same spot, so it can run again in the loop below.
+void scoreOnePin() {
+    // Go up to the pin and close the claw on it
+    driveStraight(DRIVE_TO_PIN);
+    claw_motor.move_absolute(CLAW_CLOSED, CLAW_SPEED);
+    pros::delay(400);
+
+    // Face the goal, drive there, lift up, drop the pin
+    turnDegrees(TURN_TO_GOAL);
+    driveStraight(DRIVE_TO_GOAL);
+    moveLift(1);
+    claw_motor.move_absolute(CLAW_OPEN, CLAW_SPEED);
+    pros::delay(300);
+
+    // Back away, lower the lift, turn back to the pins
+    driveStraight(-BACK_AWAY);
+    moveLift(-1);
+    turnDegrees(-TURN_TO_GOAL);
+    driveStraight(-(DRIVE_TO_GOAL - BACK_AWAY));
+}
+
+// ---------------------------------------------------------------
+// autonomous(): the program that runs by itself
+// ---------------------------------------------------------------
 void autonomous() {
     bool isRed = true;              // true = red side, false = blue side
 
@@ -31,9 +80,4 @@ void autonomous() {
 
     // Stop anything that is still moving before driver control starts
     chassis.cancelAllMotions();
-}
-
-
-	autonDrive(-toggleNudge);                    // push the toggle with the back
-	autonDrive(toggleNudge + 4);                 // pull away so we are not touching it
 }
