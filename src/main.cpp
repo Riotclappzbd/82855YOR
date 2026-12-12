@@ -242,7 +242,19 @@ void opcontrol() {
         int turn = master.get_analog(ANALOG_RIGHT_X);
 
         // Calculate power for each side
-        chassis.arcade(dir, turn, false);
+        // chassis.arcade(dir, turn, false);
+
+        int left_power = dir - turn;
+        int right_power = dir + turn;
+
+        // int left_power = 50;
+        // int right_power = 50;
+
+        // Send commands to drivetrain      
+
+        left_motor_group.move(left_power);
+        right_motor_group.move(right_power);
+
         // Send commands to drivetrain      
         if (master.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_B)){
             pros::lcd::print(1, "test");
@@ -261,6 +273,6 @@ void opcontrol() {
         // master.get_digital(pros::E_CONTROLLER_DIGITAL_R1),
         // master.get_digital(pros::E_CONTROLLER_DIGITAL_R2));
         // Run the loop every 20 milliseconds
-        pros::delay(50);
+        pros::delay(20);
     }
 }

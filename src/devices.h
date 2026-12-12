@@ -1,9 +1,9 @@
 #include "lemlib/api.hpp" // IWYU pragma: keep
 
 // left motor group
-pros::MotorGroup left_motor_group({1, -2}, pros::MotorGears::green);
+pros::MotorGroup left_motor_group({-1, -4}, pros::MotorGears::green);
 // right motor group
-pros::MotorGroup right_motor_group({-4, 5}, pros::MotorGears::green);
+pros::MotorGroup right_motor_group({5, 8}, pros::MotorGears::green);
 
 // drivetrain settings
 lemlib::Drivetrain drivetrain(&left_motor_group, // left motor group
@@ -55,7 +55,7 @@ lemlib::Chassis chassis(drivetrain, // drivetrain settings
                         sensors // odometry sensors
 );
 //claw motor
-pros::Motor claw_motor(6);
+pros::Motor claw_motor(14);
 //double reverse bar motor
 pros::Motor left_bar_motor(7);
 pros::Motor right_bar_motor(-9);
