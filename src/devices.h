@@ -56,7 +56,7 @@ lemlib::Chassis chassis(drivetrain, // drivetrain settings
 );
 //claw motor
 pros::Motor claw_motor(6);
-
 //double reverse bar motor
-pros::Motor left_bar_motor(8);
-pros::Motor right_bar_motor(9);
+pros::Motor left_bar_motor(7);
+pros::Motor right_bar_motor(-9);
+
